@@ -1,23 +1,19 @@
 import csv
 import sqlite3
-import os
+import time
 from pathlib import Path
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 
-# Project paths
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 OUTPUT_DIR = BASE_DIR / "output"
 DB_PATH = OUTPUT_DIR / "clean_readings.db"
 
-WORKERS = 4
 BATCH_SIZE = 2000
 
 
 def process_row(row):
-    """Convert one CSV row into correctly typed values."""
-
     return (
         row["cell_id"],
         row["ts"],
@@ -35,7 +31,6 @@ def create_database():
     OUTPUT_DIR.mkdir(exist_ok=True)
 
     conn = sqlite3.connect(DB_PATH)
-
     conn.execute("PRAGMA journal_mode=WAL")
 
     conn.execute("""
@@ -57,7 +52,7 @@ def create_database():
     return conn
 
 
-def run_pipeline():
+def run_pipeline(workers):
 
     csv_path = DATA_DIR / "kpi_5min.csv"
 
@@ -65,6 +60,10 @@ def run_pipeline():
         raise FileNotFoundError(f"Dataset not found: {csv_path}")
 
     conn = create_database()
+
+    # Start each benchmark with an empty readings table
+    conn.execute("DELETE FROM readings")
+    conn.commit()
 
     insert_query = """
         INSERT INTO readings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -81,66 +80,93 @@ def run_pipeline():
     """
 
     total_rows = 0
+    accepted_rows = 0
     late_rows = 0
+    rejected_late_rows = 0
     max_lag_minutes = 0
     max_seen_ts = None
-
     batch = []
 
-    print("Starting network monitoring pipeline...")
+    start_time = time.perf_counter()
 
-    with ThreadPoolExecutor(max_workers=WORKERS) as executor:
+    print(f"\nStarting pipeline with {workers} worker(s)...")
 
+    with ThreadPoolExecutor(max_workers=workers) as executor:
         with open(csv_path, "r", newline="", encoding="utf-8") as file:
 
             reader = csv.DictReader(file)
 
             for row in reader:
 
+                total_rows += 1
+
                 event_time = datetime.fromisoformat(row["ts"].replace("Z", "+00:00"))
 
                 if max_seen_ts is not None and event_time < max_seen_ts:
                     lag = (max_seen_ts - event_time).total_seconds() / 60
+
                     late_rows += 1
                     max_lag_minutes = max(max_lag_minutes, lag)
+
+                    if lag > 120:
+                        rejected_late_rows += 1
+                        continue
 
                 if max_seen_ts is None or event_time > max_seen_ts:
                     max_seen_ts = event_time
 
+                accepted_rows += 1
                 batch.append(row)
-                total_rows += 1
 
                 if len(batch) >= BATCH_SIZE:
-
                     processed = list(executor.map(process_row, batch))
-
                     conn.executemany(insert_query, processed)
                     conn.commit()
-
                     batch.clear()
 
-            # Process remaining rows
             if batch:
                 processed = list(executor.map(process_row, batch))
                 conn.executemany(insert_query, processed)
                 conn.commit()
 
+    elapsed = time.perf_counter() - start_time
+
     clean_count = conn.execute("SELECT COUNT(*) FROM readings").fetchone()[0]
 
-    duplicate_count = total_rows - clean_count
+    duplicate_count = accepted_rows - clean_count
+    rows_per_second = total_rows / elapsed
 
     print("\n========== PIPELINE RESULTS ==========")
-    print(f"Workers used: {WORKERS}")
+    print(f"Workers used: {workers}")
     print(f"Raw readings: {total_rows}")
-    print(f"Clean readings after R1: {clean_count}")
-    print(f"Duplicate readings removed: {duplicate_count}")
+    print(f"Clean readings: {clean_count}")
+    print(f"Duplicates removed: {duplicate_count}")
     print(f"Late-arriving readings: {late_rows}")
     print(f"Maximum observed lateness: {max_lag_minutes:.2f} minutes")
-    print(f"Database: {DB_PATH}")
+    print(f"Time taken: {elapsed:.2f} seconds")
+    print(f"Processing speed: {rows_per_second:.2f} rows/second")
     print("======================================")
+    print(f"Accepted readings: {accepted_rows}")
+    print(f"Rejected readings (>120 min late): {rejected_late_rows}")
 
     conn.close()
 
+    return {"workers": workers, "elapsed": elapsed, "rows_per_second": rows_per_second}
+
 
 if __name__ == "__main__":
-    run_pipeline()
+
+    results = []
+
+    results.append(run_pipeline(workers=1))
+    results.append(run_pipeline(workers=4))
+
+    print("\n========== PERFORMANCE COMPARISON ==========")
+
+    for result in results:
+        print(
+            f"{result['workers']} worker(s): "
+            f"{result['rows_per_second']:.2f} rows/second"
+        )
+
+    print("============================================")
