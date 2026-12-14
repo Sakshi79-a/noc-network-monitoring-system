@@ -1,0 +1,146 @@
+import csv
+import sqlite3
+import os
+from pathlib import Path
+from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
+
+# Project paths
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+OUTPUT_DIR = BASE_DIR / "output"
+DB_PATH = OUTPUT_DIR / "clean_readings.db"
+
+WORKERS = 4
+BATCH_SIZE = 2000
+
+
+def process_row(row):
+    """Convert one CSV row into correctly typed values."""
+
+    return (
+        row["cell_id"],
+        row["ts"],
+        int(row["ingest_seq"]),
+        int(row["dl_bytes_total"]),
+        float(row["prb_util"]) if row["prb_util"].strip() else None,
+        int(row["rrc_conn"]),
+        int(row["drop_calls"]),
+        int(row["call_attempts"]),
+        int(row["avail_sec"]),
+    )
+
+
+def create_database():
+    OUTPUT_DIR.mkdir(exist_ok=True)
+
+    conn = sqlite3.connect(DB_PATH)
+
+    conn.execute("PRAGMA journal_mode=WAL")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS readings (
+            cell_id TEXT NOT NULL,
+            ts TEXT NOT NULL,
+            ingest_seq INTEGER NOT NULL,
+            dl_bytes_total INTEGER NOT NULL,
+            prb_util REAL,
+            rrc_conn INTEGER NOT NULL,
+            drop_calls INTEGER NOT NULL,
+            call_attempts INTEGER NOT NULL,
+            avail_sec INTEGER NOT NULL,
+            PRIMARY KEY (cell_id, ts)
+        )
+    """)
+
+    conn.commit()
+    return conn
+
+
+def run_pipeline():
+
+    csv_path = DATA_DIR / "kpi_5min.csv"
+
+    if not csv_path.exists():
+        raise FileNotFoundError(f"Dataset not found: {csv_path}")
+
+    conn = create_database()
+
+    insert_query = """
+        INSERT INTO readings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(cell_id, ts)
+        DO UPDATE SET
+            ingest_seq = excluded.ingest_seq,
+            dl_bytes_total = excluded.dl_bytes_total,
+            prb_util = excluded.prb_util,
+            rrc_conn = excluded.rrc_conn,
+            drop_calls = excluded.drop_calls,
+            call_attempts = excluded.call_attempts,
+            avail_sec = excluded.avail_sec
+        WHERE excluded.ingest_seq > readings.ingest_seq
+    """
+
+    total_rows = 0
+    late_rows = 0
+    max_lag_minutes = 0
+    max_seen_ts = None
+
+    batch = []
+
+    print("Starting network monitoring pipeline...")
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as executor:
+
+        with open(csv_path, "r", newline="", encoding="utf-8") as file:
+
+            reader = csv.DictReader(file)
+
+            for row in reader:
+
+                event_time = datetime.fromisoformat(row["ts"].replace("Z", "+00:00"))
+
+                if max_seen_ts is not None and event_time < max_seen_ts:
+                    lag = (max_seen_ts - event_time).total_seconds() / 60
+                    late_rows += 1
+                    max_lag_minutes = max(max_lag_minutes, lag)
+
+                if max_seen_ts is None or event_time > max_seen_ts:
+                    max_seen_ts = event_time
+
+                batch.append(row)
+                total_rows += 1
+
+                if len(batch) >= BATCH_SIZE:
+
+                    processed = list(executor.map(process_row, batch))
+
+                    conn.executemany(insert_query, processed)
+                    conn.commit()
+
+                    batch.clear()
+
+            # Process remaining rows
+            if batch:
+                processed = list(executor.map(process_row, batch))
+                conn.executemany(insert_query, processed)
+                conn.commit()
+
+    clean_count = conn.execute("SELECT COUNT(*) FROM readings").fetchone()[0]
+
+    duplicate_count = total_rows - clean_count
+
+    print("\n========== PIPELINE RESULTS ==========")
+    print(f"Workers used: {WORKERS}")
+    print(f"Raw readings: {total_rows}")
+    print(f"Clean readings after R1: {clean_count}")
+    print(f"Duplicate readings removed: {duplicate_count}")
+    print(f"Late-arriving readings: {late_rows}")
+    print(f"Maximum observed lateness: {max_lag_minutes:.2f} minutes")
+    print(f"Database: {DB_PATH}")
+    print("======================================")
+
+    conn.close()
+
+
+if __name__ == "__main__":
+    run_pipeline()

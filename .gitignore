@@ -1,0 +1,15 @@
+
+# Python environment
+.venv/
+__pycache__/
+*.py[cod]
+
+# Secrets
+.env
+
+# Company-provided datasets - do not publish
+data/*.csv
+
+# Generated database and output
+output/*.db
+output/*.db-*
