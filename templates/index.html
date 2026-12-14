@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Monitoring Console</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>Network Operations Console</h1>
+        <p>Network monitoring | 48-hour observation window</p>
+    </header>
+
+    <main>
+
+        <!-- Network Summary -->
+        <section>
+            <h2>Network Overview</h2>
+
+            <div class="summary-grid">
+                <div class="card">
+                    <h3>Total Cells</h3>
+                    <p id="total-cells">--</p>
+                </div>
+
+                <div class="card">
+                    <h3>Clean Readings</h3>
+                    <p id="clean-readings">--</p>
+                </div>
+
+                <div class="card">
+                    <h3>Mean PRB</h3>
+                    <p id="mean-prb">--</p>
+                </div>
+
+                <div class="card">
+                    <h3>Total Traffic</h3>
+                    <p id="total-traffic">--</p>
+                </div>
+
+                <div class="card">
+                    <h3>Unplanned Incidents</h3>
+                    <p id="incident-count">--</p>
+                </div>
+
+                <div class="card">
+                    <h3>Sleeping Cells</h3>
+                    <p id="sleeping-count">--</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cell Heatmap -->
+        <section>
+            <h2>Cell Availability Heatmap</h2>
+
+            <div class="legend">
+                <span>🟢 Available</span>
+                <span>🔴 Down</span>
+                <span>⚪ Missing</span>
+            </div>
+
+            <div id="heatmap-container">
+                Loading heatmap...
+            </div>
+        </section>
+
+        <!-- Incidents -->
+        <section>
+            <h2>Incident Explorer</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Site ID</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Affected Cells</th>
+                            <th>Classification</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="incident-table">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Sleeping Cells -->
+        <section>
+            <h2>Sleeping Cell Suspects</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cell ID</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Zero Traffic Intervals</th>
+                            <th>Evidence</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="sleeping-table">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="/static/script.js"></script>
+
+</body>
+
+</html>
