@@ -1,6 +1,6 @@
 {
-    "total_site_incidents": 29,
-    "unplanned_incidents": 22,
+    "total_site_incidents": 27,
+    "unplanned_incidents": 20,
     "incidents": [
         {
             "site_id": "MH1263",
@@ -50,15 +50,6 @@
             "end": "2026-12-07 22:55:00+00:00",
             "cells": [
                 "MH1657-1"
-            ],
-            "planned": false
-        },
-        {
-            "site_id": "MH2028",
-            "start": "2026-12-08 20:00:00+00:00",
-            "end": "2026-12-08 20:05:00+00:00",
-            "cells": [
-                "MH2028-1"
             ],
             "planned": false
         },
@@ -117,15 +108,6 @@
             "end": "2026-12-08 15:35:00+00:00",
             "cells": [
                 "MH4036-3"
-            ],
-            "planned": false
-        },
-        {
-            "site_id": "MH4238",
-            "start": "2026-12-07 19:40:00+00:00",
-            "end": "2026-12-07 19:45:00+00:00",
-            "cells": [
-                "MH4238-1"
             ],
             "planned": false
         },
@@ -196,20 +178,22 @@
             "planned": false
         },
         {
+            "site_id": "MH7131",
+            "start": "2026-12-08 12:50:00+00:00",
+            "end": "2026-12-08 13:25:00+00:00",
+            "cells": [
+                "MH7131-3",
+                "MH7131-1",
+                "MH7131-2"
+            ],
+            "planned": false
+        },
+        {
             "site_id": "MH7694",
             "start": "2026-12-08 00:10:00+00:00",
             "end": "2026-12-08 01:05:00+00:00",
             "cells": [
                 "MH7694-3"
-            ],
-            "planned": false
-        },
-        {
-            "site_id": "MH8189",
-            "start": "2026-12-08 09:30:00+00:00",
-            "end": "2026-12-08 09:35:00+00:00",
-            "cells": [
-                "MH8189-3"
             ],
             "planned": false
         },

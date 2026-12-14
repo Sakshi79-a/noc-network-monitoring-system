@@ -1,14 +1,6 @@
 {
     "handover_ref": "NOC-6765",
-    "A1_clean_readings": 273185,
-    "A2_total_traffic_gb": 72661.59,
-    "A4_mean_prb_percent": 35.33,
-    "A3_unplanned_incidents": 22,
-    "A5_sleeping_cells": [
-        "MH1544-3",
-        "MH6330-3",
-        "MH6715-1",
-        "MH8203-3",
-        "MH8556-1"
-    ]
+    "A1_clean_readings": 273257,
+    "A2_total_traffic_gb": 72662.78,
+    "A4_mean_prb_percent": 35.32
 }

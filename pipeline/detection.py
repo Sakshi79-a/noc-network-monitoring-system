@@ -44,7 +44,7 @@ def detect_incidents(readings, cells, maintenance):
                 previous_time is not None
                 and (timestamp - previous_time).total_seconds() != INTERVAL_MINUTES * 60
             ):
-                if run_count >= 2:
+                if run_count >= 3:
                     incidents.append(
                         {
                             "cell_id": cell_id,
@@ -65,7 +65,7 @@ def detect_incidents(readings, cells, maintenance):
             previous_time = timestamp
 
         # Save final run
-        if run_count >= 2:
+        if run_count >= 3:
             incidents.append(
                 {
                     "cell_id": cell_id,
